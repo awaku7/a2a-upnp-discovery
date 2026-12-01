@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A2A Extension: UPnP Discovery (v1)</title>
+</head>
+<body>
+<pre>Network Working Group                                          H. Ukawa
+Internet-Draft                                                  UAG Project
+Intended status: Informational                           2 December 2026
+Expires: 5 June 2027
+
+        A2A Extension: UPnP Discovery for A2A Agents on a Local Network
+                      draft-ukawa-a2a-upnp-discovery-00
+
+Abstract
+
+   The Agent2Agent (A2A) protocol defines how a client communicates with
+   an agent once the client holds the agent&#x27;s Agent Card, but it does
+   not define how a client finds agents on a local network.  This
+   document specifies an A2A extension by which agents announce
+   themselves, and clients discover, verify, register, and subsequently
+   use them, using the discovery mechanism of the Universal Plug and
+   Play (UPnP) Device Architecture, the Simple Service Discovery
+   Protocol (SSDP).  The extension adds no A2A methods, states, or core
+   fields; using a discovered agent is ordinary A2A, and access control
+   remains with the security schemes of the base protocol.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current
+   Internet-Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six
+   months and may be updated, replaced, or obsoleted by other documents
+   at any time.  It is inappropriate to use Internet-Drafts as
+   reference material or to cite them other than as &quot;work in progress.&quot;
+
+   This Internet-Draft will expire on 5 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust&#x27;s Legal
+   Provisions Relating to IETF Documents
+   (https://trustee.ietf.org/license-info) in effect on the date of
+   publication of this document.
+
+Table of Contents
+
+   1.  Introduction
+     1.1.  Scope
+     1.2.  Non-Goals
+   2.  Conventions and Terminology
+   3.  Identifiers
+   4.  Declaration in the Agent Card
+   5.  Agent UUID
+   6.  Advertisement
+   7.  Discovery
+   8.  Verification and Registration
+   9.  Using a Registered Agent
+   10. Liveness, Address Changes, and Removal
+   11. Versioning
+   12. Optional Features
+   13. Security Considerations
+   14. IANA Considerations
+   15. References
+     15.1. Normative References
+     15.2. Informative References
+   Author&#x27;s Address
+
+1.  Introduction
+
+   The Agent2Agent (A2A) protocol [A2A] standardizes how clients and
+   agents exchange messages and tasks.  It assumes the client already
+   knows where the agent is: discovery of the Agent Card is by a
+   well-known URI on a known host, by a registry, or by direct
+   configuration.  None of these helps a user whose agents run on
+   several machines in a home or small office and who does not know, or
+   does not want to type, each machine&#x27;s address.
+
+   This document defines an A2A extension for that case.  An agent
+   supporting the extension announces itself on the local network using
+   SSDP [UPnP-DA], the discovery protocol of the UPnP Device
+   Architecture, in the same way consumer devices have done for many
+   years.  A client searches for such announcements, verifies what it
+   found against the Agent Card, registers the agent, and from then on
+   uses it through ordinary A2A.
+
+1.1.  Scope
+
+   This extension covers:
+
+   o  how an agent declares support for the extension (Section 4);
+   o  how an agent announces itself (Section 6);
+   o  how a client discovers candidate agents (Section 7);
+   o  how a client verifies and registers a candidate (Section 8); and
+   o  the lifecycle of a registration (Section 10).
+
+1.2.  Non-Goals
+
+   o  This extension adds no RPC methods, task states, or fields to
+      core A2A objects.
+   o  It does not move authentication or authorization into the
+      discovery layer.  Discovery is public, exactly like the Agent
+      Card itself.  Access control remains with the security schemes
+      declared in the Agent Card and enforced by the agent, as in base
+      A2A.
+   o  It does not provide discovery across subnets or over the
+      Internet.  SSDP is a link-local multicast protocol; see
+      Section 13.
+
+2.  Conventions and Terminology
+
+   The key words &quot;MUST&quot;, &quot;MUST NOT&quot;, &quot;REQUIRED&quot;, &quot;SHALL&quot;, &quot;SHALL NOT&quot;,
+   &quot;SHOULD&quot;, &quot;SHOULD NOT&quot;, &quot;RECOMMENDED&quot;, &quot;NOT RECOMMENDED&quot;, &quot;MAY&quot;, and
+   &quot;OPTIONAL&quot; in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+   Agent:       An A2A server that supports this extension and
+                announces itself as specified in Section 6.
+
+   Client:      Software that discovers agents and registers them for
+                later use.
+
+   Registry:    The client&#x27;s stored list of registered agents.  Its
+                storage format is implementation-specific and out of
+                scope for this document.
+
+   Agent UUID:  A UUID [RFC9562] identifying one agent installation
+                across restarts and address changes (Section 5).
+
+3.  Identifiers
+
+   This extension is identified by the following values:
+
+   Extension URI:
+      https://awaku7.github.io/a2a-upnp-discovery/v1
+
+   SSDP service type:
+      urn:ukawa.biz:service:a2a-agent:1
+
+   The version appears in both identifiers.  A change to this extension
+   that is not backwards compatible is published under a new extension
+   URI and a new service type version (Section 11).
+
+4.  Declaration in the Agent Card
+
+   An agent supporting this extension declares it in the
+   &quot;capabilities.extensions&quot; list of its Agent Card, as an
+   AgentExtension object:
+
+   {
+     &quot;capabilities&quot;: {
+       &quot;extensions&quot;: [
+         {
+           &quot;uri&quot;:
+             &quot;https://awaku7.github.io/a2a-upnp-discovery/v1&quot;,
+           &quot;description&quot;:
+             &quot;Announces this agent on the local network via UPnP
+              (SSDP) so clients can discover and register it.&quot;,
+           &quot;required&quot;: false,
+           &quot;params&quot;: {
+             &quot;serviceType&quot;: &quot;urn:ukawa.biz:service:a2a-agent:1&quot;,
+             &quot;agentUuid&quot;: &quot;3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55&quot;
+           }
+         }
+       ]
+     }
+   }
+
+   o  &quot;required&quot; MUST be false.  Support for discovery never changes
+      how A2A requests themselves are processed.
+   o  &quot;params.serviceType&quot; is the SSDP service type the agent
+      announces (Section 6).
+   o  &quot;params.agentUuid&quot; is the agent UUID (Section 5).  It MUST match
+      the UUID used in the agent&#x27;s SSDP announcements.
+
+   So that a client can tell what it found, the Agent Card of a
+   conforming agent:
+
+   o  MUST be a standard A2A Agent Card, including &quot;protocolVersion&quot;
+      (the version of the A2A protocol) and &quot;version&quot; (the version of
+      the agent implementation).  These are two distinct versions and
+      MUST NOT be conflated.
+   o  MUST identify the vendor in &quot;provider&quot; (for example, its
+      &quot;organization&quot; member).
+   o  MUST declare its authentication requirements in
+      &quot;securitySchemes&quot; and &quot;securityRequirements&quot;, as in base A2A.
+
+5.  Agent UUID
+
+   The agent generates its UUID once, at first start, and persists it,
+   so that the same installation keeps the same UUID across restarts.
+
+   Clients key registrations to the UUID, not to an address.  Addresses
+   change, for example under DHCP; the UUID is how a client determines
+   that a rediscovered agent is the same agent it registered before.
+
+   Reinstalling the agent, or deleting its persisted state, produces a
+   new UUID and therefore a new registration.  This is intentional:
+   continuity of identity is continuity of the persisted state.
+
+6.  Advertisement
+
+   The agent announces itself with SSDP, following the discovery rules
+   of the UPnP Device Architecture [UPnP-DA]:
+
+   o  On start, the agent sends NOTIFY requests with &quot;NTS: ssdp:alive&quot;
+      to the multicast address 239.255.255.250 and port 1900, a small
+      number of times at short intervals, and repeats the announcement
+      before the announced lifetime expires.  The &quot;CACHE-CONTROL&quot;
+      max-age SHOULD be 1800 seconds.
+   o  On shutdown, the agent sends the same announcement with
+      &quot;NTS: ssdp:byebye&quot;.
+   o  On receiving an M-SEARCH request whose &quot;ST&quot; header field is this
+      extension&#x27;s service type, or &quot;ssdp:all&quot;, the agent responds by
+      unicast to the sender, after a random delay between 0 and the
+      request&#x27;s &quot;MX&quot; value, as SSDP requires.
+
+   Announcements and search responses carry the following header
+   fields:
+
+   o  &quot;NT&quot; (in NOTIFY) or &quot;ST&quot; (in search responses): the service
+      type (Section 3).
+   o  &quot;USN&quot;: &quot;uuid:&quot; followed by the agent UUID, followed by &quot;::&quot; and
+      the service type.
+   o  &quot;LOCATION&quot;: the URL of the agent&#x27;s Agent Card, i.e., the
+      well-known agent card URI on the agent&#x27;s base URL.
+
+   Advertisement MUST be possible to disable in the agent&#x27;s
+   configuration.  An agent MAY restrict advertisement to configured
+   network interfaces or subnets; when so configured, the agent MUST
+   honor the restriction, and MUST NOT answer searches arriving from
+   outside the configured set.
+
+7.  Discovery
+
+   A client discovers candidate agents as follows:
+
+   o  The client sends an M-SEARCH request to 239.255.255.250:1900
+      with &quot;ST&quot; set to the service type and a suitable &quot;MX&quot;, and
+      collects responses for a few seconds.
+   o  The client deduplicates responses by agent UUID.  The same agent
+      may respond from several addresses or interfaces; the client
+      treats these as one candidate with several locations.
+   o  The client MAY, in addition, listen for &quot;ssdp:alive&quot;
+      announcements in order to notice agents that appear later
+      (Section 12).
+
+   Discovery results are candidates.  They are not registrations, and
+   by themselves they prove nothing about the responder (Section 13).
+
+8.  Verification and Registration
+
+   For each candidate the user selects, the client:
+
+   1.  Fetches the Agent Card from the announced LOCATION.
+   2.  Verifies that the card parses as an A2A Agent Card, that it
+       declares this extension at a compatible major version, and that
+       &quot;params.agentUuid&quot; matches the UUID obtained during discovery.
+   3.  Computes a fingerprint of the card (SHA-256 [RFC6234] over the
+       card&#x27;s JSON representation) and stores it with the
+       registration.  On later fetches, if the fingerprint has
+       changed, the client MUST surface the change to the user before
+       further use.  This is the trust-on-first-use model familiar
+       from first-connection prompts in SSH.
+   4.  Stores the registration: a display name, the Agent Card URL,
+       the agent&#x27;s base URL, the agent UUID, the fingerprint, and a
+       reference to the credential to use with this agent (an
+       identifier in the client&#x27;s credential store).
+
+   Credentials themselves MUST NOT be carried in SSDP messages, MUST
+   NOT be requested from, or sent to, a discovered address as part of
+   discovery or registration, and MUST NOT be stored in the registry
+   entry; only the reference is stored.
+
+   If discovery finds nothing, the client SHOULD say so plainly and
+   SHOULD indicate the usual causes: the agent is not running,
+   advertisement is disabled, a firewall is blocking UDP port 1900, or
+   the agent is on a different subnet.
+
+9.  Using a Registered Agent
+
+   Using a registered agent is ordinary A2A against its base URL, with
+   authentication exactly as the agent&#x27;s card declares.  This
+   extension does not modify A2A requests or responses in any way.
+
+   On first use, the client SHOULD verify that the agent responds and
+   that authentication succeeds, and SHOULD report failure plainly when
+   it does not.  A registered agent can subsequently be used by name,
+   without rediscovery.
+
+10.  Liveness, Address Changes, and Removal
+
+   Liveness:
+      The client MAY present each registered agent as online or
+      offline, based on a search probe or an Agent Card fetch.
+      Receipt of an &quot;ssdp:byebye&quot; announcement marks the agent
+      offline; it MUST NOT delete the registration.
+
+   Address changes:
+      At startup, or on demand, the client re-runs discovery and
+      matches the results to registrations by agent UUID.  When a
+      registered UUID appears at a new address, the client updates the
+      stored URLs for that registration.
+
+   Removal:
+      Deleting a registration is an explicit user action.  When a
+      credential was stored for the agent, the client SHOULD ask the
+      user whether to delete that credential as well.
+
+11.  Versioning
+
+   The extension version is carried in the extension URI and in the
+   SSDP service type.  Version 1 is the first release defined by this
+   document.
+
+   Backwards-compatible additions (new OPTIONAL &quot;params&quot; members, new
+   OPTIONAL behaviors) do not change the version.  An incompatible
+   change is published as a new version.  During a transition between
+   versions, clients SHOULD search for both the current and the
+   previous service type, and agents MAY announce both.
+
+12.  Optional Features
+
+   Appearance notification:
+      A client that listens for &quot;ssdp:alive&quot; announcements can inform
+      the user when a new agent appears on the network.
+
+   Skill presentation:
+      A client can list the skills from a discovered agent&#x27;s card, so
+      the user can see what the agent can do before registering it.
+
+   Interface selection:
+      In multi-homed environments, the user can select which network
+      interface or subnet discovery uses, mirroring the
+      advertisement-side restriction of Section 6.
+
+13.  Security Considerations
+
+   SSDP is a plaintext protocol without authentication.  Any device on
+   the local network can announce itself as an agent, including a
+   malicious one.  Discovery output is therefore a hint, never proof
+   of identity.
+
+   Confidence in a registered agent rests on three things together:
+   the contents of its Agent Card (Section 4), continuity of its
+   fingerprint across fetches (Section 8), and successful
+   authentication under base A2A when the agent is actually used.  A
+   spoofed agent can waste a user&#x27;s time, but it receives no work
+   unless the user registers it and supplies credentials for it; this
+   is why credentials play no part in discovery (Section 8).
+
+   Search responses under this extension are unicast only, and agents
+   do not answer searches from outside their configured advertisement
+   scope (Section 6).  SSDP has a long history of reflection and
+   amplification abuse; implementations of this extension MUST NOT add
+   to it, and MUST NOT be deployed so that announcements or responses
+   reach the Internet.
+
+   The threat model assumed here is a local network that is not fully
+   trusted.  SSDP does not cross subnets by default, and nothing in
+   this extension makes an agent safe to expose to the Internet; such
+   exposure is out of scope and NOT RECOMMENDED.
+
+   The transport security guidance of base A2A (HTTPS in production)
+   applies to A2A traffic itself, unchanged by this extension.
+
+14.  IANA Considerations
+
+   This document has no IANA actions.  The extension URI and the SSDP
+   service type are in a namespace administered by the extension&#x27;s
+   publisher, not by IANA.
+
+15.  References
+
+15.1.  Normative References
+
+   [A2A]        &quot;Agent2Agent (A2A) Protocol Specification, Version
+                1.0&quot;, Linux Foundation.
+                &lt;https://a2a-protocol.org/&gt;
+
+   [RFC2119]    Bradner, S., &quot;Key words for use in RFCs to Indicate
+                Requirement Levels&quot;, BCP 14, RFC 2119,
+                DOI 10.17487/RFC2119, March 1997,
+                &lt;https://www.rfc-editor.org/info/rfc2119&gt;.
+
+   [RFC6234]    Eastlake 3rd, D. and T. Hansen, &quot;US Secure Hash
+                Algorithms (SHA and SHA-based HMAC and HKDF)&quot;,
+                RFC 6234, DOI 10.17487/RFC6234, May 2011,
+                &lt;https://www.rfc-editor.org/info/rfc6234&gt;.
+
+   [RFC8174]    Leiba, B., &quot;Ambiguity of Uppercase vs Lowercase in
+                RFC 2119 Key Words&quot;, BCP 14, RFC 8174,
+                DOI 10.17487/RFC8174, May 2017,
+                &lt;https://www.rfc-editor.org/info/rfc8174&gt;.
+
+   [RFC9562]    Davis, K., Peabody, B., and P. Leach, &quot;Universally
+                Unique IDentifiers (UUIDs)&quot;, RFC 9562,
+                DOI 10.17487/RFC9562, May 2024,
+                &lt;https://www.rfc-editor.org/info/rfc9562&gt;.
+
+   [UPnP-DA]    UPnP Forum, &quot;UPnP Device Architecture, Version 2.0&quot;,
+                April 2020.  (Discovery: Simple Service Discovery
+                Protocol, SSDP.)
+
+15.2.  Informative References
+
+   [A2A-EXT]    &quot;Extensions in A2A&quot;, A2A Protocol documentation.
+                &lt;https://a2a-protocol.org/latest/topics/extensions/&gt;
+
+Author&#x27;s Address
+
+   H. Ukawa
+   UAG Project
+
+   Email: hirofumi@ukawa.biz
+</pre>
+</body>
+</html>
