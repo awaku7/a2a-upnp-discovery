@@ -4,7 +4,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-01
+                      draft-ukawa-a2a-upnp-discovery-02
 
 Abstract
 
@@ -192,6 +192,10 @@ Table of Contents
 
    The agent generates its UUID once, at first start, and persists it,
    so that the same installation keeps the same UUID across restarts.
+   The UUID MUST be generated from a cryptographically secure random
+   source (a version 4 UUID [RFC9562]); it MUST NOT be sequential,
+   time-derived, or derived from a hardware or network address, so
+   that agent UUIDs cannot be guessed or predicted.
 
    Clients key registrations to the UUID, not to an address.  Addresses
    change, for example under DHCP; the UUID is how a client determines
@@ -216,6 +220,11 @@ Table of Contents
       max-age SHOULD be 1800 seconds.
    o  On shutdown, the agent sends the same announcement with
       "NTS: ssdp:byebye".
+   o  If the agent's own advertised address changes while it is
+      running (for example, a DHCP lease is renewed with a different
+      address), the agent SHOULD send "ssdp:byebye" for the old
+      address and a fresh "ssdp:alive" announcement for the new one,
+      so clients are not left pointing at a stale LOCATION.
    o  On receiving an M-SEARCH request whose "ST" header field is this
       extension's service type, or "ssdp:all", the agent responds by
       unicast to the sender, after a random delay between 0 and the
@@ -230,6 +239,9 @@ Table of Contents
       the service type.
    o  "LOCATION": the URL of the agent's Agent Card, i.e., the
       well-known agent card URI on the agent's base URL.
+   o  "CACHE-CONTROL": the lifetime of the announcement, as a
+      max-age; once it passes without a refresh, the announcement is
+      stale (Section 10).
    o  "BOOTID.UPNP.ORG": a value that stays constant while the agent
       runs and increases at each start, as defined by the UPnP
       Device Architecture.  The agent UUID (Section 5) does not
@@ -281,10 +293,18 @@ Table of Contents
 
    For each candidate the user selects, the client:
 
-   1.  Fetches the Agent Card from the announced LOCATION.
+   1.  Fetches the Agent Card from the announced LOCATION.  The
+       fetch is unauthenticated and carries no credentials; the
+       client bounds it (a short timeout and a size limit) and
+       accepts only a JSON response, because LOCATION comes from an
+       unauthenticated SSDP message and can be crafted by anyone on
+       the network.
    2.  Verifies that the card parses as an A2A Agent Card, that it
-       declares this extension at a compatible major version, and that
-       "params.agentUuid" matches the UUID obtained during discovery.
+       declares this extension with the same extension URI the
+       client used for this registration (a card declaring only a
+       different version of the extension belongs to that version's
+       flow; see Section 11), and that "params.agentUuid" matches
+       the UUID obtained during discovery.
    3.  Computes a fingerprint of the card (SHA-256 [RFC6234] over
        the exact bytes of the card as fetched; JSON text is not
        canonical, so the bytes, not a re-serialization, are hashed)
@@ -297,7 +317,8 @@ Table of Contents
        upgrade of the agent; the client SHOULD present both facts
        (the fingerprint changed, and the version changed from what
        value to what value) rather than the change alone.
-   4.  Stores the registration: a display name, the Agent Card URL,
+   4.  Stores the registration: a display name (by default, the
+       card's "name"), the Agent Card URL,
        the agent's base URL, the agent UUID, the fingerprint, and a
        reference to the credential to use with this agent (an
        identifier in the client's credential store).
@@ -333,9 +354,10 @@ Table of Contents
    extension does not modify A2A requests or responses in any way.
 
    On first use, the client SHOULD verify that the agent responds and
-   that authentication succeeds, and SHOULD report failure plainly when
-   it does not.  A registered agent can subsequently be used by name,
-   without rediscovery.
+   that authentication succeeds, for example by fetching the
+   authenticated extended Agent Card, and SHOULD report failure
+   plainly when it does not.  A registered agent can subsequently be
+   used by name, without rediscovery.
 
 10.  Liveness, Address Changes, and Removal
 
@@ -408,6 +430,17 @@ Table of Contents
    Section 8 therefore requires the conflict to be surfaced, never
    resolved silently; the boot ID (Section 6) and the card
    fingerprint are the evidence the user has to decide with.
+
+   A crafted LOCATION can point a client at an arbitrary address, so
+   fetching the card is itself an interaction with an
+   attacker-controlled URL; this is why Section 8 bounds the fetch
+   and forbids sending credentials with it.
+
+   Advertisement is intentionally public, and it discloses facts:
+   that an agent runs on this host, its vendor, and, in the SERVER
+   field and the card, its software version.  On a network where
+   that disclosure is unwanted, the operator turns advertisement off
+   (Section 6); discovery then simply does not find the agent.
 
    Search responses under this extension are unicast only, and agents
    do not answer searches from outside their configured advertisement

@@ -2,7 +2,7 @@
 
 **Extension URI:** https://awaku7.github.io/a2a-upnp-discovery/v1
 **SSDP service type:** `urn:ukawa.biz:service:a2a-agent:1`
-**Status:** draft 0.2 (`draft-ukawa-a2a-upnp-discovery-01`), for discussion
+**Status:** draft 0.3 (`draft-ukawa-a2a-upnp-discovery-02`), for discussion
 **License:** Apache 2.0, matching A2A
 
 An extension of the [Agent2Agent (A2A) protocol](https://a2a-protocol.org/)
