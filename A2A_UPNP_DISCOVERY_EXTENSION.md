@@ -4,7 +4,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-00
+                      draft-ukawa-a2a-upnp-discovery-01
 
 Abstract
 
@@ -21,30 +21,24 @@ Abstract
 
 Status of This Memo
 
-   This Internet-Draft is submitted in full conformance with the
-   provisions of BCP 78 and BCP 79.
+   This document is a working draft published by its author for
+   discussion.  It is written in the style of an Internet-Draft, but
+   it is not a product of the IETF and has not been submitted to the
+   IETF standards process.
 
-   Internet-Drafts are working documents of the Internet Engineering
-   Task Force (IETF).  Note that other groups may also distribute
-   working documents as Internet-Drafts.  The list of current
-   Internet-Drafts is at https://datatracker.ietf.org/drafts/current/.
+   This document is valid for a maximum of six months and may be
+   updated, replaced, or obsoleted by other documents at any time.
+   It is inappropriate to use it as reference material or to cite it
+   other than as "work in progress."
 
-   Internet-Drafts are draft documents valid for a maximum of six
-   months and may be updated, replaced, or obsoleted by other documents
-   at any time.  It is inappropriate to use Internet-Drafts as
-   reference material or to cite them other than as "work in progress."
-
-   This Internet-Draft will expire on 5 June 2027.
+   This document will expire on 5 June 2027.
 
 Copyright Notice
 
-   Copyright (c) 2026 IETF Trust and the persons identified as the
-   document authors.  All rights reserved.
+   Copyright (c) 2026 H. Ukawa.  All rights reserved.
 
-   This document is subject to BCP 78 and the IETF Trust's Legal
-   Provisions Relating to IETF Documents
-   (https://trustee.ietf.org/license-info) in effect on the date of
-   publication of this document.
+   This document is licensed under the Apache License, Version 2.0,
+   matching the license of the A2A protocol specifications.
 
 Table of Contents
 
@@ -109,6 +103,11 @@ Table of Contents
    o  It does not provide discovery across subnets or over the
       Internet.  SSDP is a link-local multicast protocol; see
       Section 13.
+   o  It does not define a UPnP device or service.  In this
+      extension, LOCATION identifies the Agent Card, not a UPnP
+      device description document, and UPnP control and eventing
+      are not used.  Conformance to this extension does not imply
+      conformance as a UPnP device.
 
 2.  Conventions and Terminology
 
@@ -208,9 +207,12 @@ Table of Contents
    of the UPnP Device Architecture [UPnP-DA]:
 
    o  On start, the agent sends NOTIFY requests with "NTS: ssdp:alive"
-      to the multicast address 239.255.255.250 and port 1900, a small
-      number of times at short intervals, and repeats the announcement
-      before the announced lifetime expires.  The "CACHE-CONTROL"
+      to the SSDP multicast address and port 1900, a small number of
+      times at short intervals, and repeats the announcement before
+      the announced lifetime expires.  The multicast address is
+      239.255.255.250 for IPv4 and FF02::C (link-local scope) for
+      IPv6; the agent announces on each address family available on
+      each interface where it advertises.  The "CACHE-CONTROL"
       max-age SHOULD be 1800 seconds.
    o  On shutdown, the agent sends the same announcement with
       "NTS: ssdp:byebye".
@@ -228,6 +230,27 @@ Table of Contents
       the service type.
    o  "LOCATION": the URL of the agent's Agent Card, i.e., the
       well-known agent card URI on the agent's base URL.
+   o  "BOOTID.UPNP.ORG": a value that stays constant while the agent
+      runs and increases at each start, as defined by the UPnP
+      Device Architecture.  The agent UUID (Section 5) does not
+      change at a restart; the boot ID is how a client tells a
+      restart of a known agent from a second endpoint claiming the
+      same UUID.
+
+   Search responses also carry the header fields the UPnP Device
+   Architecture requires in M-SEARCH responses, including "DATE" and
+   "EXT", and a "SERVER" field identifying the agent software and its
+   version.
+
+   Every URL an agent advertises, including LOCATION, MUST be
+   reachable by clients on the network the announcement is sent on.
+   In particular, an agent MUST NOT advertise a wildcard address
+   (such as 0.0.0.0 or [::]) or a loopback address on a non-loopback
+   interface.  When no public base URL is configured, the agent
+   SHOULD announce per interface, using the address of the interface
+   each announcement is sent on; for IPv6 link-local addresses, the
+   corresponding URL uses the bracketed literal form, and clients
+   use the interface the announcement arrived on to reach it.
 
    Advertisement MUST be possible to disable in the agent's
    configuration.  An agent MAY restrict advertisement to configured
@@ -239,9 +262,11 @@ Table of Contents
 
    A client discovers candidate agents as follows:
 
-   o  The client sends an M-SEARCH request to 239.255.255.250:1900
-      with "ST" set to the service type and a suitable "MX", and
-      collects responses for a few seconds.
+   o  The client sends an M-SEARCH request to the SSDP multicast
+      address (239.255.255.250 for IPv4, FF02::C for IPv6) and port
+      1900, on each interface in scope, with "ST" set to the service
+      type and a suitable "MX", and collects responses for a few
+      seconds.
    o  The client deduplicates responses by agent UUID.  The same agent
       may respond from several addresses or interfaces; the client
       treats these as one candidate with several locations.
@@ -260,12 +285,18 @@ Table of Contents
    2.  Verifies that the card parses as an A2A Agent Card, that it
        declares this extension at a compatible major version, and that
        "params.agentUuid" matches the UUID obtained during discovery.
-   3.  Computes a fingerprint of the card (SHA-256 [RFC6234] over the
-       card's JSON representation) and stores it with the
-       registration.  On later fetches, if the fingerprint has
-       changed, the client MUST surface the change to the user before
-       further use.  This is the trust-on-first-use model familiar
-       from first-connection prompts in SSH.
+   3.  Computes a fingerprint of the card (SHA-256 [RFC6234] over
+       the exact bytes of the card as fetched; JSON text is not
+       canonical, so the bytes, not a re-serialization, are hashed)
+       and stores it with the registration.  On later fetches, if
+       the fingerprint has changed, the client MUST surface the
+       change to the user before further use.  This is the
+       trust-on-first-use model familiar from first-connection
+       prompts in SSH.  A fingerprint change accompanied by a change
+       of the card's "version" is consistent with an ordinary
+       upgrade of the agent; the client SHOULD present both facts
+       (the fingerprint changed, and the version changed from what
+       value to what value) rather than the change alone.
    4.  Stores the registration: a display name, the Agent Card URL,
        the agent's base URL, the agent UUID, the fingerprint, and a
        reference to the credential to use with this agent (an
@@ -275,6 +306,20 @@ Table of Contents
    NOT be requested from, or sent to, a discovered address as part of
    discovery or registration, and MUST NOT be stored in the registry
    entry; only the reference is stored.
+
+   If two distinct endpoints (different base URLs) present the same
+   agent UUID with different card fingerprints, the client MUST
+   treat this as a conflict: it MUST NOT silently merge the two into
+   one registration, and MUST surface the conflict to the user.  A
+   copied or cloned agent state directory is the expected benign
+   cause; an impersonation attempt looks the same from the outside,
+   which is why the user decides.
+
+   Display names in the registry are a client concern, but a new
+   registration MUST NOT silently overwrite an existing one whose
+   display name it shares.  On a collision, the client SHOULD ask
+   the user for a distinct name or derive one, for example by
+   appending a short form of the agent UUID.
 
    If discovery finds nothing, the client SHOULD say so plainly and
    SHOULD indicate the usual causes: the agent is not running,
@@ -298,7 +343,12 @@ Table of Contents
       The client MAY present each registered agent as online or
       offline, based on a search probe or an Agent Card fetch.
       Receipt of an "ssdp:byebye" announcement marks the agent
-      offline; it MUST NOT delete the registration.
+      offline; it MUST NOT delete the registration.  Announcements
+      are UDP and can be lost, so a missing "ssdp:byebye" proves
+      nothing: an agent whose announcements have not been refreshed
+      within the announced max-age is stale, and the client SHOULD
+      present it as offline or unknown until a probe or a fresh
+      announcement succeeds.
 
    Address changes:
       At startup, or on demand, the client re-runs discovery and
@@ -352,6 +402,12 @@ Table of Contents
    spoofed agent can waste a user's time, but it receives no work
    unless the user registers it and supplies credentials for it; this
    is why credentials play no part in discovery (Section 8).
+
+   The same UUID appearing at two endpoints is ambiguous by nature:
+   a cloned state directory and an impersonator present identically.
+   Section 8 therefore requires the conflict to be surfaced, never
+   resolved silently; the boot ID (Section 6) and the card
+   fingerprint are the evidence the user has to decide with.
 
    Search responses under this extension are unicast only, and agents
    do not answer searches from outside their configured advertisement
