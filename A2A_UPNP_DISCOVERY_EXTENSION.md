@@ -4,7 +4,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-02
+                      draft-ukawa-a2a-upnp-discovery-03
 
 Abstract
 
@@ -286,6 +286,14 @@ Table of Contents
       announcements in order to notice agents that appear later
       (Section 12).
 
+   A client SHOULD present candidates as responses arrive, rather
+   than making the user wait for the whole collection window.  To
+   make the choice meaningful, the client fetches the card of each
+   candidate it lists (with the bounded, unauthenticated fetch of
+   Section 8) and presents the candidate by the card's name, a
+   summary of its skills, and the address it was found at, not by
+   UUID alone.
+
    Discovery results are candidates.  They are not registrations, and
    by themselves they prove nothing about the responder (Section 13).
 
@@ -327,6 +335,37 @@ Table of Contents
    NOT be requested from, or sent to, a discovered address as part of
    discovery or registration, and MUST NOT be stored in the registry
    entry; only the reference is stored.
+
+   Short confirmation code:
+      A SHA-256 fingerprint is not something a user can compare by
+      eye, so the client derives a short code from it: interpret the
+      first four bytes of the digest as a big-endian unsigned
+      integer, take the value modulo 1,000,000, and present it as
+      six decimal digits, zero-padded.  The agent presents the same
+      code, computed from its own card, in its user interface or
+      log.  At a first registration the user checks that the code
+      the client shows matches the code the agent they intend to
+      register shows.  The code is a comparison aid for humans; it
+      is not an authentication mechanism, and the full fingerprint
+      remains the value of record.
+
+   Registration and credential setup are one flow from the user's
+   point of view: when the user registers an agent whose card
+   requires authentication, the client SHOULD offer to store the
+   credential, or select an existing one, as part of registration,
+   rather than leaving a missing credential to be discovered at
+   first use (Section 9).
+
+   Manual registration:
+      Multicast does not reach everywhere; some wireless networks
+      filter it or isolate clients from each other.  A client MUST
+      therefore also accept manual registration: the user supplies
+      the Agent Card URL (or the base URL) directly, and the client
+      runs the same verification and registration as for a
+      discovered candidate.  An agent SHOULD make its card URL easy
+      to copy or scan, for example by showing it, or a QR code of
+      it, in its own user interface.  Manual registration bypasses
+      discovery only; it bypasses none of the checks above.
 
    If two distinct endpoints (different base URLs) present the same
    agent UUID with different card fingerprints, the client MUST
@@ -401,9 +440,10 @@ Table of Contents
       A client that listens for "ssdp:alive" announcements can inform
       the user when a new agent appears on the network.
 
-   Skill presentation:
-      A client can list the skills from a discovered agent's card, so
-      the user can see what the agent can do before registering it.
+   Default agent:
+      When several agents are registered, the client lets the user
+      mark one as the default target for requests that do not name
+      an agent.
 
    Interface selection:
       In multi-homed environments, the user can select which network
@@ -435,6 +475,11 @@ Table of Contents
    fetching the card is itself an interaction with an
    attacker-controlled URL; this is why Section 8 bounds the fetch
    and forbids sending credentials with it.
+
+   The short confirmation code of Section 8 has only a million
+   possible values and proves nothing by itself; it exists so that a
+   human can compare the code on two screens.  It never replaces the
+   fingerprint of record or authentication at use time.
 
    Advertisement is intentionally public, and it discloses facts:
    that an agent runs on this host, its vendor, and, in the SERVER
