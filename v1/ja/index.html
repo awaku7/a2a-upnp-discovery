@@ -11,7 +11,7 @@ Intended status: Informational                           2026年12月2日
 Expires: 2027年6月5日
 
       A2A 拡張：ローカルネットワーク上の A2A エージェントのための UPnP 発見
-                      draft-ukawa-a2a-upnp-discovery-04
+                      draft-ukawa-a2a-upnp-discovery-05
 
 概要 (Abstract)
 
@@ -193,14 +193,19 @@ Expires: 2027年6月5日
    見つけた側が何を見つけたか分かるよう、適合するエージェントの
    Agent Card は、
 
-   o  &quot;protocolVersion&quot; (A2A プロトコルの版) と &quot;version&quot;
-      (エージェント実装の版) を含む、標準の A2A Agent Card で
-      なければならない (MUST)。この2つは別の版であり、混同
-      してはならない (MUST NOT)。
+   o  A2A プロトコル 1.0 が定める形の、標準の A2A Agent Card
+      でなければならない (MUST)。プロトコルの版は、インターフェース
+      ごとに &quot;supportedInterfaces&quot; で宣言する (各項目の
+      &quot;protocolVersion&quot;、その横に &quot;protocolBinding&quot;)。&quot;version&quot;
+      はエージェント実装の版である。この2つは別の版であり、
+      混同してはならない (MUST NOT)。
    o  &quot;provider&quot; でベンダーを示さなければならない (MUST)
       (例えば、その &quot;organization&quot; メンバー)。
    o  認証の要件を、土台の A2A と同様に &quot;securitySchemes&quot; と
       &quot;securityRequirements&quot; で宣言しなければならない (MUST)。
+      型つきのスキームオブジェクト (例えば、ベアラートークンには
+      &quot;httpAuthSecurityScheme&quot;) と、StringList の形のスコープ
+      一覧を使う。
 
    完全な Agent Card の例は付録 A.1 にある。
 
@@ -583,7 +588,6 @@ Expires: 2027年6月5日
 A.1.  完全な Agent Card
 
    {
-     &quot;protocolVersion&quot;: &quot;1.0&quot;,
      &quot;name&quot;: &quot;uagent&quot;,
      &quot;description&quot;: &quot;uagent A2A server&quot;,
      &quot;version&quot;: &quot;0.9.0&quot;,
@@ -591,8 +595,13 @@ A.1.  完全な Agent Card
        &quot;organization&quot;: &quot;UAG Project&quot;,
        &quot;url&quot;: &quot;https://github.com/awaku7/agentcli&quot;
      },
-     &quot;url&quot;: &quot;http://192.168.1.20:8765/&quot;,
-     &quot;preferredTransport&quot;: &quot;JSONRPC&quot;,
+     &quot;supportedInterfaces&quot;: [
+       {
+         &quot;url&quot;: &quot;http://192.168.1.20:8765&quot;,
+         &quot;protocolBinding&quot;: &quot;HTTP+JSON&quot;,
+         &quot;protocolVersion&quot;: &quot;1.0&quot;
+       }
+     ],
      &quot;capabilities&quot;: {
        &quot;streaming&quot;: true,
        &quot;extensions&quot;: [
@@ -611,10 +620,12 @@ A.1.  完全な Agent Card
        ]
      },
      &quot;securitySchemes&quot;: {
-       &quot;bearer&quot;: { &quot;type&quot;: &quot;http&quot;, &quot;scheme&quot;: &quot;bearer&quot; }
+       &quot;bearer&quot;: {
+         &quot;httpAuthSecurityScheme&quot;: { &quot;scheme&quot;: &quot;bearer&quot; }
+       }
      },
      &quot;securityRequirements&quot;: [
-       { &quot;schemes&quot;: { &quot;bearer&quot;: [] } }
+       { &quot;schemes&quot;: { &quot;bearer&quot;: { &quot;list&quot;: [] } } }
      ],
      &quot;defaultInputModes&quot;: [ &quot;text/plain&quot; ],
      &quot;defaultOutputModes&quot;: [ &quot;text/plain&quot; ],

@@ -11,7 +11,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-04
+                      draft-ukawa-a2a-upnp-discovery-05
 
 Abstract
 
@@ -192,14 +192,18 @@ Table of Contents
    So that a client can tell what it found, the Agent Card of a
    conforming agent:
 
-   o  MUST be a standard A2A Agent Card, including &quot;protocolVersion&quot;
-      (the version of the A2A protocol) and &quot;version&quot; (the version of
-      the agent implementation).  These are two distinct versions and
+   o  MUST be a standard A2A Agent Card, in the shape A2A Protocol
+      1.0 defines: the protocol version is declared per interface in
+      &quot;supportedInterfaces&quot; (each entry&#x27;s &quot;protocolVersion&quot;, next to
+      its &quot;protocolBinding&quot;), and &quot;version&quot; is the version of the
+      agent implementation.  These are two distinct versions and
       MUST NOT be conflated.
    o  MUST identify the vendor in &quot;provider&quot; (for example, its
       &quot;organization&quot; member).
    o  MUST declare its authentication requirements in
-      &quot;securitySchemes&quot; and &quot;securityRequirements&quot;, as in base A2A.
+      &quot;securitySchemes&quot; and &quot;securityRequirements&quot;, as in base A2A:
+      typed scheme objects (for example, &quot;httpAuthSecurityScheme&quot;
+      for a bearer token) and scope lists in the StringList form.
 
    Appendix A.1 shows a complete Agent Card.
 
@@ -571,7 +575,6 @@ Appendix A.  Examples
 A.1.  A Complete Agent Card
 
    {
-     &quot;protocolVersion&quot;: &quot;1.0&quot;,
      &quot;name&quot;: &quot;uagent&quot;,
      &quot;description&quot;: &quot;uagent A2A server&quot;,
      &quot;version&quot;: &quot;0.9.0&quot;,
@@ -579,8 +582,13 @@ A.1.  A Complete Agent Card
        &quot;organization&quot;: &quot;UAG Project&quot;,
        &quot;url&quot;: &quot;https://github.com/awaku7/agentcli&quot;
      },
-     &quot;url&quot;: &quot;http://192.168.1.20:8765/&quot;,
-     &quot;preferredTransport&quot;: &quot;JSONRPC&quot;,
+     &quot;supportedInterfaces&quot;: [
+       {
+         &quot;url&quot;: &quot;http://192.168.1.20:8765&quot;,
+         &quot;protocolBinding&quot;: &quot;HTTP+JSON&quot;,
+         &quot;protocolVersion&quot;: &quot;1.0&quot;
+       }
+     ],
      &quot;capabilities&quot;: {
        &quot;streaming&quot;: true,
        &quot;extensions&quot;: [
@@ -599,10 +607,12 @@ A.1.  A Complete Agent Card
        ]
      },
      &quot;securitySchemes&quot;: {
-       &quot;bearer&quot;: { &quot;type&quot;: &quot;http&quot;, &quot;scheme&quot;: &quot;bearer&quot; }
+       &quot;bearer&quot;: {
+         &quot;httpAuthSecurityScheme&quot;: { &quot;scheme&quot;: &quot;bearer&quot; }
+       }
      },
      &quot;securityRequirements&quot;: [
-       { &quot;schemes&quot;: { &quot;bearer&quot;: [] } }
+       { &quot;schemes&quot;: { &quot;bearer&quot;: { &quot;list&quot;: [] } } }
      ],
      &quot;defaultInputModes&quot;: [ &quot;text/plain&quot; ],
      &quot;defaultOutputModes&quot;: [ &quot;text/plain&quot; ],

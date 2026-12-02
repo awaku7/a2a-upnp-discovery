@@ -4,7 +4,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-04
+                      draft-ukawa-a2a-upnp-discovery-05
 
 Abstract
 
@@ -185,14 +185,18 @@ Table of Contents
    So that a client can tell what it found, the Agent Card of a
    conforming agent:
 
-   o  MUST be a standard A2A Agent Card, including "protocolVersion"
-      (the version of the A2A protocol) and "version" (the version of
-      the agent implementation).  These are two distinct versions and
+   o  MUST be a standard A2A Agent Card, in the shape A2A Protocol
+      1.0 defines: the protocol version is declared per interface in
+      "supportedInterfaces" (each entry's "protocolVersion", next to
+      its "protocolBinding"), and "version" is the version of the
+      agent implementation.  These are two distinct versions and
       MUST NOT be conflated.
    o  MUST identify the vendor in "provider" (for example, its
       "organization" member).
    o  MUST declare its authentication requirements in
-      "securitySchemes" and "securityRequirements", as in base A2A.
+      "securitySchemes" and "securityRequirements", as in base A2A:
+      typed scheme objects (for example, "httpAuthSecurityScheme"
+      for a bearer token) and scope lists in the StringList form.
 
    Appendix A.1 shows a complete Agent Card.
 
@@ -564,7 +568,6 @@ Appendix A.  Examples
 A.1.  A Complete Agent Card
 
    {
-     "protocolVersion": "1.0",
      "name": "uagent",
      "description": "uagent A2A server",
      "version": "0.9.0",
@@ -572,8 +575,13 @@ A.1.  A Complete Agent Card
        "organization": "UAG Project",
        "url": "https://github.com/awaku7/agentcli"
      },
-     "url": "http://192.168.1.20:8765/",
-     "preferredTransport": "JSONRPC",
+     "supportedInterfaces": [
+       {
+         "url": "http://192.168.1.20:8765",
+         "protocolBinding": "HTTP+JSON",
+         "protocolVersion": "1.0"
+       }
+     ],
      "capabilities": {
        "streaming": true,
        "extensions": [
@@ -592,10 +600,12 @@ A.1.  A Complete Agent Card
        ]
      },
      "securitySchemes": {
-       "bearer": { "type": "http", "scheme": "bearer" }
+       "bearer": {
+         "httpAuthSecurityScheme": { "scheme": "bearer" }
+       }
      },
      "securityRequirements": [
-       { "schemes": { "bearer": [] } }
+       { "schemes": { "bearer": { "list": [] } } }
      ],
      "defaultInputModes": [ "text/plain" ],
      "defaultOutputModes": [ "text/plain" ],

@@ -4,7 +4,7 @@ Intended status: Informational                           2026年12月2日
 Expires: 2027年6月5日
 
       A2A 拡張：ローカルネットワーク上の A2A エージェントのための UPnP 発見
-                      draft-ukawa-a2a-upnp-discovery-04
+                      draft-ukawa-a2a-upnp-discovery-05
 
 概要 (Abstract)
 
@@ -186,14 +186,19 @@ Expires: 2027年6月5日
    見つけた側が何を見つけたか分かるよう、適合するエージェントの
    Agent Card は、
 
-   o  "protocolVersion" (A2A プロトコルの版) と "version"
-      (エージェント実装の版) を含む、標準の A2A Agent Card で
-      なければならない (MUST)。この2つは別の版であり、混同
-      してはならない (MUST NOT)。
+   o  A2A プロトコル 1.0 が定める形の、標準の A2A Agent Card
+      でなければならない (MUST)。プロトコルの版は、インターフェース
+      ごとに "supportedInterfaces" で宣言する (各項目の
+      "protocolVersion"、その横に "protocolBinding")。"version"
+      はエージェント実装の版である。この2つは別の版であり、
+      混同してはならない (MUST NOT)。
    o  "provider" でベンダーを示さなければならない (MUST)
       (例えば、その "organization" メンバー)。
    o  認証の要件を、土台の A2A と同様に "securitySchemes" と
       "securityRequirements" で宣言しなければならない (MUST)。
+      型つきのスキームオブジェクト (例えば、ベアラートークンには
+      "httpAuthSecurityScheme") と、StringList の形のスコープ
+      一覧を使う。
 
    完全な Agent Card の例は付録 A.1 にある。
 
@@ -576,7 +581,6 @@ Expires: 2027年6月5日
 A.1.  完全な Agent Card
 
    {
-     "protocolVersion": "1.0",
      "name": "uagent",
      "description": "uagent A2A server",
      "version": "0.9.0",
@@ -584,8 +588,13 @@ A.1.  完全な Agent Card
        "organization": "UAG Project",
        "url": "https://github.com/awaku7/agentcli"
      },
-     "url": "http://192.168.1.20:8765/",
-     "preferredTransport": "JSONRPC",
+     "supportedInterfaces": [
+       {
+         "url": "http://192.168.1.20:8765",
+         "protocolBinding": "HTTP+JSON",
+         "protocolVersion": "1.0"
+       }
+     ],
      "capabilities": {
        "streaming": true,
        "extensions": [
@@ -604,10 +613,12 @@ A.1.  完全な Agent Card
        ]
      },
      "securitySchemes": {
-       "bearer": { "type": "http", "scheme": "bearer" }
+       "bearer": {
+         "httpAuthSecurityScheme": { "scheme": "bearer" }
+       }
      },
      "securityRequirements": [
-       { "schemes": { "bearer": [] } }
+       { "schemes": { "bearer": { "list": [] } } }
      ],
      "defaultInputModes": [ "text/plain" ],
      "defaultOutputModes": [ "text/plain" ],
