@@ -4,7 +4,7 @@ Intended status: Informational                           2026年12月2日
 Expires: 2027年6月5日
 
       A2A 拡張：ローカルネットワーク上の A2A エージェントのための UPnP 発見
-                      draft-ukawa-a2a-upnp-discovery-03
+                      draft-ukawa-a2a-upnp-discovery-04
 
 概要 (Abstract)
 
@@ -62,6 +62,12 @@ Expires: 2027年6月5日
    15. 参照
      15.1. 引用参照 (Normative References)
      15.2. 参考参照 (Informative References)
+   付録 A. 具体例
+     A.1. 完全な Agent Card
+     A.2. SSDP メッセージ
+     A.3. 確認コード
+     A.4. 登録の項目
+     A.5. 最初から最後までの流れ
    著者のアドレス
 
 1.  はじめに
@@ -189,6 +195,8 @@ Expires: 2027年6月5日
    o  認証の要件を、土台の A2A と同様に "securitySchemes" と
       "securityRequirements" で宣言しなければならない (MUST)。
 
+   完全な Agent Card の例は付録 A.1 にある。
+
 5.  エージェント UUID
 
    エージェントは、初回起動時に UUID を一度だけ生成して保存し、
@@ -211,7 +219,8 @@ Expires: 2027年6月5日
 6.  広告
 
    エージェントは、UPnP Device Architecture [UPnP-DA] の発見の
-   規則に従い、SSDP で自分を知らせる。
+   規則に従い、SSDP で自分を知らせる。メッセージの例は付録
+   A.2 にある。
 
    o  起動時、エージェントは "NTS: ssdp:alive" を付けた NOTIFY
       リクエストを、SSDP のマルチキャストアドレスのポート 1900
@@ -556,6 +565,164 @@ Expires: 2027年6月5日
 
    [A2A-EXT]    "Extensions in A2A", A2A Protocol documentation.
                 <https://a2a-protocol.org/latest/topics/extensions/>
+
+付録 A.  具体例
+
+   この付録の例は説明のためのものである。いずれも同じ1つの
+   エージェントを追う。ノート PC 上の "uagent" サーバで、
+   アドレスは 192.168.1.20、ポートは 8765、エージェント UUID は
+   3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55 である。
+
+A.1.  完全な Agent Card
+
+   {
+     "protocolVersion": "1.0",
+     "name": "uagent",
+     "description": "uagent A2A server",
+     "version": "0.9.0",
+     "provider": {
+       "organization": "UAG Project",
+       "url": "https://github.com/awaku7/agentcli"
+     },
+     "url": "http://192.168.1.20:8765/",
+     "preferredTransport": "JSONRPC",
+     "capabilities": {
+       "streaming": true,
+       "extensions": [
+         {
+           "uri":
+             "https://awaku7.github.io/a2a-upnp-discovery/v1",
+           "description":
+             "Announces this agent on the local network via UPnP
+              (SSDP) so clients can discover and register it.",
+           "required": false,
+           "params": {
+             "serviceType": "urn:ukawa.biz:service:a2a-agent:1",
+             "agentUuid": "3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55"
+           }
+         }
+       ]
+     },
+     "securitySchemes": {
+       "bearer": { "type": "http", "scheme": "bearer" }
+     },
+     "securityRequirements": [
+       { "schemes": { "bearer": [] } }
+     ],
+     "defaultInputModes": [ "text/plain" ],
+     "defaultOutputModes": [ "text/plain" ],
+     "skills": [
+       {
+         "id": "general",
+         "name": "General assistance",
+         "description":
+           "Answers questions and runs tasks on this machine.",
+         "tags": [ "general" ]
+       }
+     ]
+   }
+
+A.2.  SSDP メッセージ
+
+   通知。エージェントの起動時に送る。
+
+   NOTIFY * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   CACHE-CONTROL: max-age=1800
+   LOCATION: http://192.168.1.20:8765/.well-known/agent-card.json
+   NT: urn:ukawa.biz:service:a2a-agent:1
+   NTS: ssdp:alive
+   SERVER: Linux/6.8 UPnP/2.0 uagent/0.9.0
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+   取り下げ。エージェントの終了時に送る。
+
+   NOTIFY * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   NT: urn:ukawa.biz:service:a2a-agent:1
+   NTS: ssdp:byebye
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+   探索のリクエスト。クライアントが送る。
+
+   M-SEARCH * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   MAN: "ssdp:discover"
+   MX: 2
+   ST: urn:ukawa.biz:service:a2a-agent:1
+   USER-AGENT: Linux/6.8 UPnP/2.0 uag-client/0.9.0
+
+   探索への応答。クライアントへユニキャストで送る。
+
+   HTTP/1.1 200 OK
+   CACHE-CONTROL: max-age=1800
+   DATE: Wed, 02 Dec 2026 03:12:44 GMT
+   EXT:
+   LOCATION: http://192.168.1.20:8765/.well-known/agent-card.json
+   SERVER: Linux/6.8 UPnP/2.0 uagent/0.9.0
+   ST: urn:ukawa.biz:service:a2a-agent:1
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+A.3.  確認コード
+
+   取得したカードの SHA-256 フィンガープリントが
+
+   9f2c41aa7b3e08d51c6a94f0b2d738e5a14c609d8f27b3e6a0951d4c8f02b67a93
+
+   だったとする。先頭 4 バイト 9f 2c 41 aa をビッグエンディアン
+   の符号なし整数として読むと 2670477738 になる。1,000,000 で
+   割った余りが、8節の確認コード 477738 である。クライアントは
+   477738 を表示し、ユーザーはエージェント自身の画面のコードと
+   見比べる。
+
+A.4.  登録の項目
+
+   レジストリの形式は本書の対象外である（2節）。以下は8節が
+   保存するものの説明のための JSON 例である。資格情報は参照
+   としてだけ現れることに注意。
+
+   {
+     "name": "uagent",
+     "agentCardUrl":
+       "http://192.168.1.20:8765/.well-known/agent-card.json",
+     "baseUrl": "http://192.168.1.20:8765/",
+     "agentUuid": "3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55",
+     "cardFingerprint":
+       "9f2c41aa7b3e08d51c6a94f0b2d738e5a14c609d8f27b3e6a0951d4c8f02b67a93",
+     "credentialRef": "a2a/uagent-laptop"
+   }
+
+A.5.  最初から最後までの流れ
+
+   1.  ノート PC のエージェントが初めて起動する。UUID を生成
+       して保存し、IPv4 と IPv6 で "ssdp:alive" を通知する
+       （付録 A.2）。画面には現在のカードの確認コード 477738
+       が出ている。
+   2.  デスクトップで、ユーザーがクライアントにエージェントを
+       探させる。クライアントは M-SEARCH を送り、2つの
+       エージェント（ノート PC と家庭内サーバ）が応答する。
+       一覧には、応答が来た順に、名前・スキル・アドレスが
+       出る。
+   3.  ユーザーはノート PC を選ぶ。クライアントはカードを
+       取得し、拡張 URI と "params.agentUuid" が発見時の UUID
+       と合うことを確かめ、フィンガープリントを計算して、
+       コード 477738 を表示する。ノート PC の画面と合って
+       いる。
+   4.  カードは Bearer 認証を要求するので、クライアントは
+       登録の一部としてトークンを聞き、資格情報ストアに
+       保存する。レジストリに残るのは参照だけである
+       （付録 A.4）。
+   5.  初回の利用。クライアントはトークンを使って拡張
+       Agent Card を取得し、成功する。エージェントは名前で
+       使えるようになる。
+   6.  1週間後、ノート PC の DHCP リースが変わり、アドレスは
+       192.168.1.35 になる。クライアントの次回起動時の発見で、
+       同じ UUID が新しいアドレスに現れ、クライアントは保存
+       した URL を更新する。フィンガープリントは変わらない
+       ので、ユーザーに聞くことは何もない。
 
 著者のアドレス (Author's Address)
 

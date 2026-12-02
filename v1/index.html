@@ -11,7 +11,7 @@ Intended status: Informational                           2 December 2026
 Expires: 5 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-03
+                      draft-ukawa-a2a-upnp-discovery-04
 
 Abstract
 
@@ -68,6 +68,12 @@ Table of Contents
    15. References
      15.1. Normative References
      15.2. Informative References
+   Appendix A.  Examples
+     A.1.  A Complete Agent Card
+     A.2.  SSDP Messages
+     A.3.  Confirmation Code
+     A.4.  A Registry Entry
+     A.5.  End-to-End Walkthrough
    Author&#x27;s Address
 
 1.  Introduction
@@ -195,6 +201,8 @@ Table of Contents
    o  MUST declare its authentication requirements in
       &quot;securitySchemes&quot; and &quot;securityRequirements&quot;, as in base A2A.
 
+   Appendix A.1 shows a complete Agent Card.
+
 5.  Agent UUID
 
    The agent generates its UUID once, at first start, and persists it,
@@ -215,7 +223,8 @@ Table of Contents
 6.  Advertisement
 
    The agent announces itself with SSDP, following the discovery rules
-   of the UPnP Device Architecture [UPnP-DA]:
+   of the UPnP Device Architecture [UPnP-DA].  Appendix A.2 shows
+   example messages:
 
    o  On start, the agent sends NOTIFY requests with &quot;NTS: ssdp:alive&quot;
       to the SSDP multicast address and port 1900, a small number of
@@ -551,6 +560,161 @@ Table of Contents
 
    [A2A-EXT]    &quot;Extensions in A2A&quot;, A2A Protocol documentation.
                 &lt;https://a2a-protocol.org/latest/topics/extensions/&gt;
+
+Appendix A.  Examples
+
+   The examples in this appendix are illustrative.  All of them
+   follow one agent: a &quot;uagent&quot; server on a laptop at 192.168.1.20,
+   port 8765, with agent UUID
+   3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55.
+
+A.1.  A Complete Agent Card
+
+   {
+     &quot;protocolVersion&quot;: &quot;1.0&quot;,
+     &quot;name&quot;: &quot;uagent&quot;,
+     &quot;description&quot;: &quot;uagent A2A server&quot;,
+     &quot;version&quot;: &quot;0.9.0&quot;,
+     &quot;provider&quot;: {
+       &quot;organization&quot;: &quot;UAG Project&quot;,
+       &quot;url&quot;: &quot;https://github.com/awaku7/agentcli&quot;
+     },
+     &quot;url&quot;: &quot;http://192.168.1.20:8765/&quot;,
+     &quot;preferredTransport&quot;: &quot;JSONRPC&quot;,
+     &quot;capabilities&quot;: {
+       &quot;streaming&quot;: true,
+       &quot;extensions&quot;: [
+         {
+           &quot;uri&quot;:
+             &quot;https://awaku7.github.io/a2a-upnp-discovery/v1&quot;,
+           &quot;description&quot;:
+             &quot;Announces this agent on the local network via UPnP
+              (SSDP) so clients can discover and register it.&quot;,
+           &quot;required&quot;: false,
+           &quot;params&quot;: {
+             &quot;serviceType&quot;: &quot;urn:ukawa.biz:service:a2a-agent:1&quot;,
+             &quot;agentUuid&quot;: &quot;3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55&quot;
+           }
+         }
+       ]
+     },
+     &quot;securitySchemes&quot;: {
+       &quot;bearer&quot;: { &quot;type&quot;: &quot;http&quot;, &quot;scheme&quot;: &quot;bearer&quot; }
+     },
+     &quot;securityRequirements&quot;: [
+       { &quot;schemes&quot;: { &quot;bearer&quot;: [] } }
+     ],
+     &quot;defaultInputModes&quot;: [ &quot;text/plain&quot; ],
+     &quot;defaultOutputModes&quot;: [ &quot;text/plain&quot; ],
+     &quot;skills&quot;: [
+       {
+         &quot;id&quot;: &quot;general&quot;,
+         &quot;name&quot;: &quot;General assistance&quot;,
+         &quot;description&quot;:
+           &quot;Answers questions and runs tasks on this machine.&quot;,
+         &quot;tags&quot;: [ &quot;general&quot; ]
+       }
+     ]
+   }
+
+A.2.  SSDP Messages
+
+   Announcement, sent when the agent starts:
+
+   NOTIFY * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   CACHE-CONTROL: max-age=1800
+   LOCATION: http://192.168.1.20:8765/.well-known/agent-card.json
+   NT: urn:ukawa.biz:service:a2a-agent:1
+   NTS: ssdp:alive
+   SERVER: Linux/6.8 UPnP/2.0 uagent/0.9.0
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+   Withdrawal, sent when the agent shuts down:
+
+   NOTIFY * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   NT: urn:ukawa.biz:service:a2a-agent:1
+   NTS: ssdp:byebye
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+   Search request, sent by a client:
+
+   M-SEARCH * HTTP/1.1
+   HOST: 239.255.255.250:1900
+   MAN: &quot;ssdp:discover&quot;
+   MX: 2
+   ST: urn:ukawa.biz:service:a2a-agent:1
+   USER-AGENT: Linux/6.8 UPnP/2.0 uag-client/0.9.0
+
+   Search response, sent by unicast to the client:
+
+   HTTP/1.1 200 OK
+   CACHE-CONTROL: max-age=1800
+   DATE: Wed, 02 Dec 2026 03:12:44 GMT
+   EXT:
+   LOCATION: http://192.168.1.20:8765/.well-known/agent-card.json
+   SERVER: Linux/6.8 UPnP/2.0 uagent/0.9.0
+   ST: urn:ukawa.biz:service:a2a-agent:1
+   USN: uuid:3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55::urn:ukawa.biz:service:a2a-agent:1
+   BOOTID.UPNP.ORG: 7
+
+A.3.  Confirmation Code
+
+   Suppose the card as fetched has the SHA-256 fingerprint
+
+   9f2c41aa7b3e08d51c6a94f0b2d738e5a14c609d8f27b3e6a0951d4c8f02b67a93
+
+   The first four bytes, 9f 2c 41 aa, read as a big-endian unsigned
+   integer are 2670477738.  Modulo 1,000,000, the confirmation code
+   of Section 8 is 477738.  The client displays 477738, and the user
+   compares it with the code on the agent&#x27;s own screen.
+
+A.4.  A Registry Entry
+
+   The registry format is out of scope (Section 2); the following
+   JSON is illustrative of what Section 8 stores.  Note that the
+   credential appears only as a reference.
+
+   {
+     &quot;name&quot;: &quot;uagent&quot;,
+     &quot;agentCardUrl&quot;:
+       &quot;http://192.168.1.20:8765/.well-known/agent-card.json&quot;,
+     &quot;baseUrl&quot;: &quot;http://192.168.1.20:8765/&quot;,
+     &quot;agentUuid&quot;: &quot;3f6b2c90-6f5f-4c1e-9d3a-2b7f0a1c8e55&quot;,
+     &quot;cardFingerprint&quot;:
+       &quot;9f2c41aa7b3e08d51c6a94f0b2d738e5a14c609d8f27b3e6a0951d4c8f02b67a93&quot;,
+     &quot;credentialRef&quot;: &quot;a2a/uagent-laptop&quot;
+   }
+
+A.5.  End-to-End Walkthrough
+
+   1.  The laptop&#x27;s agent starts for the first time.  It generates
+       its UUID, persists it, and announces &quot;ssdp:alive&quot; on IPv4 and
+       IPv6 (Appendix A.2).  Its screen shows the confirmation code
+       477738 for its current card.
+   2.  On the desktop, the user asks the client to find agents.  The
+       client sends an M-SEARCH; two agents answer, the laptop and a
+       home server.  The list shows names, skills, and addresses as
+       the answers arrive.
+   3.  The user picks the laptop.  The client fetches the card,
+       checks the extension URI and that &quot;params.agentUuid&quot; matches
+       the discovery UUID, computes the fingerprint, and shows the
+       code 477738.  It matches the laptop&#x27;s screen.
+   4.  The card requires bearer authentication, so the client asks
+       for the token as part of registration and stores it in its
+       credential store; the registry keeps only the reference
+       (Appendix A.4).
+   5.  First use: the client fetches the extended Agent Card with
+       the token; it succeeds, and the agent is ready to use by
+       name.
+   6.  A week later, the laptop&#x27;s DHCP lease changes its address to
+       192.168.1.35.  At the client&#x27;s next startup discovery, the
+       same UUID appears at the new address; the client updates the
+       stored URLs.  The fingerprint is unchanged, so nothing is
+       asked of the user.
 
 Author&#x27;s Address
 
