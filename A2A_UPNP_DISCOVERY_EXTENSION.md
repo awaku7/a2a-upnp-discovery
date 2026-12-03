@@ -1,10 +1,10 @@
 Network Working Group                                          H. Ukawa
 Internet-Draft                                                  UAG Project
-Intended status: Informational                           2 December 2026
-Expires: 5 June 2027
+Intended status: Informational                           4 December 2026
+Expires: 7 June 2027
 
         A2A Extension: UPnP Discovery for A2A Agents on a Local Network
-                      draft-ukawa-a2a-upnp-discovery-05
+                      draft-ukawa-a2a-upnp-discovery-06
 
 Abstract
 
@@ -31,7 +31,7 @@ Status of This Memo
    It is inappropriate to use it as reference material or to cite it
    other than as "work in progress."
 
-   This document will expire on 5 June 2027.
+   This document will expire on 7 June 2027.
 
 Copyright Notice
 
@@ -427,8 +427,17 @@ Table of Contents
    Address changes:
       At startup, or on demand, the client re-runs discovery and
       matches the results to registrations by agent UUID.  When a
-      registered UUID appears at a new address, the client updates the
-      stored URLs for that registration.
+      registered UUID appears at a new address, the client MUST NOT
+      update the stored URLs on the basis of discovery alone:
+      announcements are unauthenticated, so silently following one
+      would let any device that claims the UUID take over the
+      registration.  Instead, the client presents the change to the
+      user, and the stored URLs are updated only when the user
+      re-runs the verification and registration procedure of
+      Section 8 for the new address.  When the card at the new
+      address has the same fingerprint as the stored registration,
+      that procedure confirms the move is the same agent, and the
+      credential reference carries over unchanged.
 
    Removal:
       Deleting a registration is an explicit user action.  When a
@@ -715,9 +724,11 @@ A.5.  End-to-End Walkthrough
        name.
    6.  A week later, the laptop's DHCP lease changes its address to
        192.168.1.35.  At the client's next startup discovery, the
-       same UUID appears at the new address; the client updates the
-       stored URLs.  The fingerprint is unchanged, so nothing is
-       asked of the user.
+       same UUID appears at the new address; the client presents
+       the address change but does not move the registration.  The
+       user re-registers the laptop at the new address (Section 8);
+       the fingerprint is unchanged, so the confirmation code
+       matches, and the stored credential reference is reused.
 
 Author's Address
 
