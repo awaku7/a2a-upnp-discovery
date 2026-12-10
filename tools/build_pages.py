@@ -45,7 +45,7 @@ discovery (SSDP) on a local network.</p>
 <li><a href="v1/">Specification v1 (English)</a></li>
 <li><a href="v1/ja/">Specification v1 (Japanese)</a></li>
 </ul>
-<p>Status: draft 0.7 (draft-ukawa-a2a-upnp-discovery-06), for
+<p>Status: draft 0.8 (draft-ukawa-a2a-upnp-discovery-07), for
 discussion. See the repository README for details.</p>
 </body>
 </html>
